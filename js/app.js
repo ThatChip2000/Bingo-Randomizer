@@ -280,13 +280,17 @@
   }
 
   function computeTextFontSize(text, gridSize) {
-    const len = text.length;
-    const baseScale = gridSize === 3 ? 1.45 : gridSize === 4 ? 1.15 : 1;
-    let rem = 0.85;
-    if (len <= 10) rem = 1.05;
-    else if (len <= 24) rem = 0.88;
-    else if (len <= 48) rem = 0.74;
-    else rem = 0.62;
+    const trimmed = text.trim();
+    const len = trimmed.length;
+    const words = trimmed ? trimmed.split(/\s+/) : [''];
+    const maxWordLen = words.reduce((max, w) => Math.max(max, w.length), 0);
+    const baseScale = gridSize === 3 ? 1.4 : gridSize === 4 ? 1.12 : 1;
+    let rem = 0.82;
+    if (len <= 6 && maxWordLen <= 6) rem = 1.0;
+    else if (len <= 14 && maxWordLen <= 9) rem = 0.82;
+    else if (len <= 28 && maxWordLen <= 11) rem = 0.74;
+    else if (len <= 52) rem = 0.66;
+    else rem = 0.58;
     return `${(rem * baseScale).toFixed(2)}rem`;
   }
 

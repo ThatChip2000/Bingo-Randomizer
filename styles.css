@@ -567,7 +567,7 @@ textarea {
   color: #f5f7fa;
   line-height: 1.2;
   word-break: break-word;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
   pointer-events: none;
 }
@@ -586,7 +586,7 @@ textarea {
   line-height: 1.15;
   text-align: center;
   word-break: break-word;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   pointer-events: none;
 }
 
