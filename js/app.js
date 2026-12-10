@@ -63,6 +63,7 @@
 
   let state = createDefaultState();
   const imageUrls = Object.create(null);
+  const imageBlobs = Object.create(null);
   let selectedTrayImageId = null;
   let dragState = null; // { type: 'tray', imageId } | { type: 'cell', cellIndex }
   let editingCellIndex = null;
@@ -70,6 +71,10 @@
   let modalTextScale = 100;
   let modalOrigTextScale = 100;
   let modalOrigTextPos = 'bottom';
+  let gifQuality = 'standard';
+  let gifFps = 12;
+  let gifDurationMode = 'auto';
+  let gifExportSignal = null;
   let saveTimer = null;
   let lastBingoCount = 0;
 
@@ -86,6 +91,7 @@
     dom.btnLangEn = document.getElementById('btnLangEn');
     dom.btnRandomize = document.getElementById('btnRandomize');
     dom.btnExportPng = document.getElementById('btnExportPng');
+    dom.btnExportGif = document.getElementById('btnExportGif');
 
     dom.stageHint = document.getElementById('stageHint');
     dom.playBingoBadge = document.getElementById('playBingoBadge');
@@ -169,6 +175,18 @@
     dom.btnCloseConfirmModal = document.getElementById('btnCloseConfirmModal');
     dom.btnCancelReset = document.getElementById('btnCancelReset');
     dom.btnConfirmReset = document.getElementById('btnConfirmReset');
+
+    dom.gifModal = document.getElementById('gifModal');
+    dom.gifDetectedInfo = document.getElementById('gifDetectedInfo');
+    dom.gifQualityControl = document.getElementById('gifQualityControl');
+    dom.gifFpsControl = document.getElementById('gifFpsControl');
+    dom.gifDurationControl = document.getElementById('gifDurationControl');
+    dom.gifProgressWrap = document.getElementById('gifProgressWrap');
+    dom.gifProgressFill = document.getElementById('gifProgressFill');
+    dom.gifProgressText = document.getElementById('gifProgressText');
+    dom.btnCloseGifModal = document.getElementById('btnCloseGifModal');
+    dom.btnCancelGifModal = document.getElementById('btnCancelGifModal');
+    dom.btnStartGifExport = document.getElementById('btnStartGifExport');
 
     dom.confettiCanvas = document.getElementById('confettiCanvas');
     dom.toastContainer = document.getElementById('toastContainer');
@@ -799,6 +817,7 @@
       URL.revokeObjectURL(imageUrls[imageId]);
       delete imageUrls[imageId];
     }
+    delete imageBlobs[imageId];
     if (STORAGE) {
       await STORAGE.deleteBlob(imageId);
     }
@@ -839,6 +858,7 @@
       if (STORAGE) {
         await STORAGE.saveBlob(id, file);
       }
+      imageBlobs[id] = file;
       imageUrls[id] = URL.createObjectURL(file);
 
       if (i === 0 && targetCellIndex !== null && targetCellIndex < maxCells) {
@@ -1139,6 +1159,7 @@
     if (STORAGE) {
       await STORAGE.saveBlob(blobId, file);
     }
+    imageBlobs[blobId] = file;
     imageUrls[blobId] = URL.createObjectURL(file);
     state.customTemplate[stateFlagKey] = true;
     scheduleSave();
@@ -1151,6 +1172,7 @@
       URL.revokeObjectURL(imageUrls[blobId]);
       delete imageUrls[blobId];
     }
+    delete imageBlobs[blobId];
     if (STORAGE) {
       await STORAGE.deleteBlob(blobId);
     }
@@ -1189,6 +1211,126 @@
     } finally {
       dom.btnExportPng.disabled = false;
       dom.btnExportPng.innerHTML = originalHtml;
+    }
+  }
+
+  function setGifModalBusy(busy) {
+    dom.btnStartGifExport.disabled = busy;
+    dom.gifQualityControl.querySelectorAll('button').forEach((b) => { b.disabled = busy; });
+    dom.gifFpsControl.querySelectorAll('button').forEach((b) => { b.disabled = busy; });
+    dom.gifDurationControl.querySelectorAll('button').forEach((b) => { b.disabled = busy; });
+  }
+
+  async function countActiveAnimatedGifs() {
+    const codec = global.BingoGifCodec;
+    if (!codec) return 0;
+
+    const activeSize = getActiveGridSize();
+    const activeCells = state.cells.slice(0, activeSize * activeSize);
+    const ids = new Set();
+    activeCells.forEach((cell) => {
+      if (cell && cell.imageId && imageBlobs[cell.imageId]) {
+        ids.add(cell.imageId);
+      }
+    });
+    if (state.templateMode === 'custom') {
+      if (imageBlobs[LOGO_BLOB_ID]) ids.add(LOGO_BLOB_ID);
+      if (imageBlobs[BG_BLOB_ID]) ids.add(BG_BLOB_ID);
+    }
+
+    const checks = await Promise.all(
+      Array.from(ids).map((id) => codec.isAnimatedGifBlob(imageBlobs[id]).catch(() => false))
+    );
+    return checks.filter(Boolean).length;
+  }
+
+  async function openGifModal() {
+    setGifModalBusy(false);
+    dom.gifProgressWrap.classList.add('hidden');
+    dom.gifProgressFill.style.width = '0%';
+    dom.gifProgressText.textContent = '';
+    dom.gifModal.classList.remove('hidden');
+
+    const count = await countActiveAnimatedGifs();
+    dom.gifDetectedInfo.classList.toggle('no-gifs', count === 0);
+    if (count === 0) {
+      dom.gifDetectedInfo.textContent = t('gifDetectedNone');
+    } else if (count === 1) {
+      dom.gifDetectedInfo.textContent = t('gifDetectedOne');
+    } else {
+      dom.gifDetectedInfo.textContent = t('gifDetectedMany', { count });
+    }
+  }
+
+  function closeGifModal() {
+    if (gifExportSignal) {
+      gifExportSignal.cancelled = true;
+      return;
+    }
+    dom.gifModal.classList.add('hidden');
+  }
+
+  async function startGifExport() {
+    if (gifExportSignal) return;
+    gifExportSignal = { cancelled: false };
+    setGifModalBusy(true);
+    dom.gifProgressWrap.classList.remove('hidden');
+    dom.gifProgressFill.style.width = '4%';
+    dom.gifProgressText.textContent = t('gifStageDecoding');
+
+    try {
+      const activeSize = getActiveGridSize();
+      const { winningIndices } = computeWinningLines();
+      const filename = state.templateMode === 'tga' ? t('exportGifFileTga') : t('exportGifFileCustom');
+
+      const result = await EXPORTER.exportToGif({
+        templateMode: state.templateMode,
+        gridSize: activeSize,
+        cells: state.cells.slice(0, activeSize * activeSize),
+        defaultFit: state.defaultFit,
+        includeMarks: state.mode === 'play' && state.includeMarksOnExport,
+        imageUrls,
+        imageBlobs,
+        customTemplate: state.customTemplate,
+        customLogoUrl: imageUrls[LOGO_BLOB_ID] || null,
+        customLogoBlob: imageBlobs[LOGO_BLOB_ID] || null,
+        customBgUrl: imageUrls[BG_BLOB_ID] || null,
+        customBgBlob: imageBlobs[BG_BLOB_ID] || null,
+        winningCellIndices: Array.from(winningIndices),
+        quality: gifQuality,
+        fps: gifFps,
+        durationMode: gifDurationMode,
+        signal: gifExportSignal,
+        filename,
+        onProgress: ({ stage, percent, currentFrame, totalFrames }) => {
+          dom.gifProgressFill.style.width = `${percent}%`;
+          if (stage === 'decoding') {
+            dom.gifProgressText.textContent = t('gifStageDecoding');
+          } else if (stage === 'encoding') {
+            dom.gifProgressText.textContent = t('gifStageEncoding', {
+              current: currentFrame,
+              total: totalFrames,
+              percent
+            });
+          } else if (stage === 'finishing' || stage === 'done') {
+            dom.gifProgressText.textContent = t('gifStageFinishing');
+          }
+        }
+      });
+
+      if (result && result.cancelled) {
+        showToast(t('toastGifCancelled'), 'warn');
+        dom.gifModal.classList.add('hidden');
+      } else {
+        showToast(t('toastGifExportOk'));
+        dom.gifModal.classList.add('hidden');
+      }
+    } catch (err) {
+      console.error(err);
+      showToast(t('toastGifExportErr'), 'error');
+    } finally {
+      gifExportSignal = null;
+      setGifModalBusy(false);
     }
   }
 
@@ -1255,6 +1397,9 @@
     Object.keys(imageUrls).forEach((key) => {
       URL.revokeObjectURL(imageUrls[key]);
       delete imageUrls[key];
+    });
+    Object.keys(imageBlobs).forEach((key) => {
+      delete imageBlobs[key];
     });
     if (STORAGE) {
       await STORAGE.clearAll();
@@ -1334,6 +1479,41 @@
 
     dom.btnRandomize.addEventListener('click', randomizeBoard);
     dom.btnExportPng.addEventListener('click', handleExportPng);
+    dom.btnExportGif.addEventListener('click', openGifModal);
+
+    dom.gifQualityControl.addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn || btn.disabled) return;
+      gifQuality = btn.dataset.quality === 'hd' ? 'hd' : 'standard';
+      dom.gifQualityControl.querySelectorAll('.seg-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.quality === gifQuality);
+      });
+    });
+
+    dom.gifFpsControl.addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn || btn.disabled) return;
+      gifFps = Number(btn.dataset.fps) === 15 ? 15 : 12;
+      dom.gifFpsControl.querySelectorAll('.seg-btn').forEach((b) => {
+        b.classList.toggle('active', Number(b.dataset.fps) === gifFps);
+      });
+    });
+
+    dom.gifDurationControl.addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn || btn.disabled) return;
+      gifDurationMode = btn.dataset.dur || 'auto';
+      dom.gifDurationControl.querySelectorAll('.seg-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.dur === gifDurationMode);
+      });
+    });
+
+    dom.btnCloseGifModal.addEventListener('click', closeGifModal);
+    dom.btnCancelGifModal.addEventListener('click', closeGifModal);
+    dom.btnStartGifExport.addEventListener('click', startGifExport);
+    dom.gifModal.addEventListener('click', (e) => {
+      if (e.target === dom.gifModal) closeGifModal();
+    });
 
     dom.trayDropzone.addEventListener('click', () => dom.inputTrayImages.click());
     dom.trayDropzone.addEventListener('keydown', (e) => {
@@ -1686,6 +1866,7 @@
 
       if (allBlobs && allBlobs.size > 0) {
         allBlobs.forEach((blob, id) => {
+          imageBlobs[id] = blob;
           imageUrls[id] = URL.createObjectURL(blob);
         });
       }

@@ -21,7 +21,7 @@ Aplicación web estática (100% cliente, sin servidor) para crear, organizar y r
 - **Randomizador completo:** Mezcla aleatoriamente todas las casillas desbloqueadas (imágenes, textos y espacios vacíos). Incluye candado por casilla para fijar posiciones clave.
 - **Plantilla TGA y Crear Plantilla:** Usa la plantilla oficial 5×5 de *The Game Awards* o diseña la tuya subiendo un logo junto a `BINGO`, cambiando el fondo, eligiendo tamaño (`3×3`, `4×4`, `5×5`) y personalizando los colores.
 - **Modo Jugar:** Bloquea la edición para marcar casillas en vivo con detección automática de líneas de **BINGO** y confeti.
-- **Descargar PNG:** Exporta el cartón en alta resolución (`1484×2048 px`) listo para compartir.
+- **Descargar PNG y GIF Animado:** Exporta tu cartón en alta resolución (`1484×2048 px` PNG) o genera un `.gif` en loop infinito manteniendo animados todos los GIFs del tablero, logo o fondo.
 - **Guardado automático local:** Todo se almacena en tu navegador mediante `IndexedDB`.
 
 ### Cómo usar
@@ -46,7 +46,7 @@ A zero-backend static web application to build, arrange, and randomize bingo car
 - **Full Randomizer:** Randomly shuffles all unlocked cells (images, text cells, and empty spaces). Lock individual cells to pin key spots before shuffling.
 - **TGA & Custom Template Modes:** Use the 5×5 *The Game Awards* template or build your own by uploading a custom logo next to `BINGO`, swapping the background image, picking grid size (`3×3`, `4×4`, `5×5`), and customizing accent colors.
 - **Play Mode:** Locks editing so you can click to stamp cells live with automatic **BINGO** line detection and confetti.
-- **Download PNG:** Exports a high-resolution (`1484×2048 px`) PNG image ready to share.
+- **Download PNG & Animated GIF:** Exports a high-resolution PNG (`1484×2048 px`) or generates an infinite-loop animated `.gif` preserving all animated GIFs on the board, logo, or background.
 - **Local Auto-Save:** Everything persists locally in your browser via `IndexedDB`.
 
 ### How to Use
