@@ -189,6 +189,12 @@ textarea {
   border-radius: 8px;
 }
 
+.btn-xs {
+  padding: 2px 7px;
+  font-size: 0.72rem;
+  border-radius: 6px;
+}
+
 .btn-full {
   width: 100%;
 }
@@ -339,6 +345,7 @@ textarea {
   position: relative;
   width: min(100%, calc((100vh - 140px) * 742 / 1024), 560px);
   aspect-ratio: 742 / 1024;
+  container-type: inline-size;
   border-radius: 12px;
   overflow: hidden;
   box-shadow: var(--shadow-lg), 0 0 0 1px rgba(255, 255, 255, 0.08);
@@ -402,21 +409,30 @@ textarea {
   width: 90.8356%;
   height: 19.0430%;
   z-index: 3;
+  overflow: hidden;
   background: rgba(0, 0, 0, 0.86);
   border: 1px solid rgba(255, 255, 255, 0.08);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4%;
+  gap: 3.5%;
   padding: 2.8% 4%;
 }
 
+.custom-header-box.logo-right {
+  flex-direction: row-reverse;
+}
+
 .custom-logo-wrap {
-  flex: 0 0 38%;
+  flex: 0 0 34%;
   height: 100%;
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
+  transform: translateX(calc(var(--logo-offset-x, 0) * 1cqw));
+  transition: transform 0.08s ease;
 }
 
 .custom-logo-wrap img {
@@ -424,16 +440,20 @@ textarea {
   max-height: 100%;
   object-fit: contain;
   display: block;
+  transform: scale(var(--logo-scale, 1));
+  transform-origin: center center;
 }
 
 .custom-title-wrap {
   flex: 1 1 auto;
   min-width: 0;
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 1.8cqw;
 }
 
 .custom-title-text {
@@ -444,16 +464,14 @@ textarea {
   text-align: center;
   line-height: 0.95;
   letter-spacing: 0.03em;
-  font-size: clamp(1.35rem, 4.6vw, 3.1rem);
+  font-size: var(--custom-title-size, 9.6cqw);
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .custom-title-bar {
   width: 82%;
-  height: clamp(5px, 0.9vw, 9px);
+  height: clamp(4px, 1.7cqw, 12px);
   border-radius: 3px;
   background: linear-gradient(90deg, var(--accent-start), var(--accent-end));
 }
@@ -1017,6 +1035,22 @@ kbd {
   justify-content: space-between;
   align-items: center;
   font-size: 0.8rem;
+}
+
+.range-val-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.custom-logo-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-subtle);
 }
 
 input[type="range"] {

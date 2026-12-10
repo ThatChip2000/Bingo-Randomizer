@@ -48,6 +48,10 @@
       trayOrder: [],
       customTemplate: {
         title: 'BINGO',
+        titleScale: 100,
+        logoSide: 'left',
+        logoOffsetX: 0,
+        logoSize: 100,
         accentStart: '#24a8b0',
         accentEnd: '#f2934b',
         bgDim: 45,
@@ -91,6 +95,7 @@
     dom.bingoCard = document.getElementById('bingoCard');
     dom.tgaTemplateImg = document.getElementById('tgaTemplateImg');
     dom.customChrome = document.getElementById('customChrome');
+    dom.customHeaderBox = document.getElementById('customHeaderBox');
     dom.customBgLayer = document.getElementById('customBgLayer');
     dom.customBgDim = document.getElementById('customBgDim');
     dom.customLogoWrap = document.getElementById('customLogoWrap');
@@ -106,9 +111,18 @@
 
     dom.panelCustomTemplate = document.getElementById('panelCustomTemplate');
     dom.inputCustomTitle = document.getElementById('inputCustomTitle');
+    dom.inputCustomTitleScale = document.getElementById('inputCustomTitleScale');
+    dom.customTitleScaleVal = document.getElementById('customTitleScaleVal');
     dom.btnUploadLogo = document.getElementById('btnUploadLogo');
     dom.btnRemoveLogo = document.getElementById('btnRemoveLogo');
     dom.inputLogoFile = document.getElementById('inputLogoFile');
+    dom.customLogoControls = document.getElementById('customLogoControls');
+    dom.logoSideControl = document.getElementById('logoSideControl');
+    dom.inputLogoOffsetX = document.getElementById('inputLogoOffsetX');
+    dom.logoOffsetXVal = document.getElementById('logoOffsetXVal');
+    dom.btnResetLogoPos = document.getElementById('btnResetLogoPos');
+    dom.inputLogoSize = document.getElementById('inputLogoSize');
+    dom.logoSizeVal = document.getElementById('logoSizeVal');
     dom.btnUploadBg = document.getElementById('btnUploadBg');
     dom.btnRemoveBg = document.getElementById('btnRemoveBg');
     dom.inputBgFile = document.getElementById('inputBgFile');
@@ -314,6 +328,20 @@
     return `${(0.68 * baseScale * userScale).toFixed(2)}rem`;
   }
 
+  function fitCustomTitle() {
+    if (state.templateMode !== 'custom' || !dom.customTitlePreview) return;
+    const scale = (Number(state.customTemplate.titleScale) || 100) / 100;
+    const targetCqw = 9.6 * scale;
+    dom.customTitlePreview.style.fontSize = `${targetCqw.toFixed(2)}cqw`;
+
+    const wrap = dom.customTitlePreview.parentElement;
+    if (wrap && wrap.clientWidth > 0 && dom.customTitlePreview.scrollWidth > wrap.clientWidth) {
+      const ratio = wrap.clientWidth / dom.customTitlePreview.scrollWidth;
+      const fitted = Math.max(2.6, targetCqw * ratio * 0.96);
+      dom.customTitlePreview.style.fontSize = `${fitted.toFixed(2)}cqw`;
+    }
+  }
+
   function renderCardChrome() {
     const isTga = state.templateMode === 'tga';
     const gridSize = getActiveGridSize();
@@ -334,6 +362,10 @@
       dom.customBgDim.style.background = `rgba(0, 0, 0, ${(custom.bgDim / 100).toFixed(2)})`;
       dom.customTitlePreview.textContent = (custom.title || 'BINGO').trim() || 'BINGO';
 
+      dom.customHeaderBox.classList.toggle('logo-right', custom.logoSide === 'right');
+      dom.customHeaderBox.style.setProperty('--logo-offset-x', String(custom.logoOffsetX || 0));
+      dom.customHeaderBox.style.setProperty('--logo-scale', String((Number(custom.logoSize) || 100) / 100));
+
       if (logoUrl) {
         dom.customLogoImg.src = logoUrl;
         dom.customLogoWrap.classList.remove('hidden');
@@ -341,6 +373,9 @@
         dom.customLogoImg.removeAttribute('src');
         dom.customLogoWrap.classList.add('hidden');
       }
+
+      fitCustomTitle();
+      requestAnimationFrame(fitCustomTitle);
     }
   }
 
@@ -989,13 +1024,29 @@
       ? (selectedTrayImageId ? t('hintEditTarget') : t('hintEditDefault'))
       : t('hintPlay');
 
-    dom.inputCustomTitle.value = state.customTemplate.title;
-    dom.inputBgDim.value = String(state.customTemplate.bgDim);
-    dom.bgDimValue.textContent = `${state.customTemplate.bgDim}%`;
-    dom.inputAccentStart.value = state.customTemplate.accentStart;
-    dom.inputAccentEnd.value = state.customTemplate.accentEnd;
-    dom.btnRemoveLogo.classList.toggle('hidden', !imageUrls[LOGO_BLOB_ID]);
+    const custom = state.customTemplate;
+    dom.inputCustomTitle.value = custom.title;
+    dom.inputCustomTitleScale.value = String(custom.titleScale || 100);
+    dom.customTitleScaleVal.textContent = `${custom.titleScale || 100}%`;
+    dom.inputBgDim.value = String(custom.bgDim);
+    dom.bgDimValue.textContent = `${custom.bgDim}%`;
+    dom.inputAccentStart.value = custom.accentStart;
+    dom.inputAccentEnd.value = custom.accentEnd;
+
+    const hasLogo = Boolean(imageUrls[LOGO_BLOB_ID]);
+    dom.btnRemoveLogo.classList.toggle('hidden', !hasLogo);
+    dom.customLogoControls.classList.toggle('hidden', !hasLogo);
     dom.btnRemoveBg.classList.toggle('hidden', !imageUrls[BG_BLOB_ID]);
+
+    dom.logoSideControl.querySelectorAll('.seg-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.side === (custom.logoSide || 'left'));
+    });
+    const offsetX = Number(custom.logoOffsetX) || 0;
+    dom.inputLogoOffsetX.value = String(offsetX);
+    dom.logoOffsetXVal.textContent = offsetX > 0 ? `+${offsetX}` : String(offsetX);
+    const logoSize = Number(custom.logoSize) || 100;
+    dom.inputLogoSize.value = String(logoSize);
+    dom.logoSizeVal.textContent = `${logoSize}%`;
 
     dom.gridSizeControl.querySelectorAll('.seg-btn').forEach((btn) => {
       btn.classList.toggle('active', Number(btn.dataset.size) === state.gridSize);
@@ -1398,6 +1449,49 @@
       state.customTemplate.title = e.target.value;
       scheduleSave();
       renderCardChrome();
+    });
+
+    dom.inputCustomTitleScale.addEventListener('input', (e) => {
+      state.customTemplate.titleScale = Number(e.target.value);
+      dom.customTitleScaleVal.textContent = `${state.customTemplate.titleScale}%`;
+      scheduleSave();
+      renderCardChrome();
+    });
+
+    dom.logoSideControl.addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn || !btn.dataset.side) return;
+      state.customTemplate.logoSide = btn.dataset.side === 'right' ? 'right' : 'left';
+      scheduleSave();
+      syncUiControls();
+      renderCardChrome();
+    });
+
+    dom.inputLogoOffsetX.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      state.customTemplate.logoOffsetX = val;
+      dom.logoOffsetXVal.textContent = val > 0 ? `+${val}` : String(val);
+      scheduleSave();
+      renderCardChrome();
+    });
+
+    dom.btnResetLogoPos.addEventListener('click', () => {
+      state.customTemplate.logoOffsetX = 0;
+      dom.inputLogoOffsetX.value = '0';
+      dom.logoOffsetXVal.textContent = '0';
+      scheduleSave();
+      renderCardChrome();
+    });
+
+    dom.inputLogoSize.addEventListener('input', (e) => {
+      state.customTemplate.logoSize = Number(e.target.value);
+      dom.logoSizeVal.textContent = `${state.customTemplate.logoSize}%`;
+      scheduleSave();
+      renderCardChrome();
+    });
+
+    global.addEventListener('resize', () => {
+      if (state.templateMode === 'custom') fitCustomTitle();
     });
 
     dom.btnUploadLogo.addEventListener('click', () => dom.inputLogoFile.click());

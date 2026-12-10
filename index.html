@@ -167,6 +167,14 @@
             <input type="text" id="inputCustomTitle" class="text-input" maxlength="24" value="BINGO" placeholder="BINGO" />
           </div>
 
+          <div class="form-group">
+            <div class="range-header">
+              <label for="inputCustomTitleScale" data-i18n="lblTitleFontSize">Tamaño del título</label>
+              <span id="customTitleScaleVal">100%</span>
+            </div>
+            <input type="range" id="inputCustomTitleScale" min="40" max="150" step="5" value="100" />
+          </div>
+
           <div class="form-grid-2">
             <div class="form-group">
               <label data-i18n="lblLogo">Logo (junto a BINGO)</label>
@@ -184,6 +192,35 @@
                 <button type="button" class="btn btn-ghost btn-sm hidden" id="btnRemoveBg" title="Quitar fondo" data-i18n="btnRemove" data-i18n-title="btnRemoveBgTitle">Quitar</button>
               </div>
               <input type="file" id="inputBgFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+            </div>
+          </div>
+
+          <div class="custom-logo-controls hidden" id="customLogoControls">
+            <div class="form-group">
+              <label data-i18n="lblLogoSide">Lado del logo</label>
+              <div class="segmented-control segmented-sm" id="logoSideControl">
+                <button type="button" class="seg-btn active" data-side="left" data-i18n="sideLeft">Izquierda</button>
+                <button type="button" class="seg-btn" data-side="right" data-i18n="sideRight">Derecha</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <div class="range-header">
+                <label for="inputLogoOffsetX" data-i18n="lblLogoOffsetX">Posición del logo (Izq ↔ Der)</label>
+                <div class="range-val-actions">
+                  <span id="logoOffsetXVal">0</span>
+                  <button type="button" class="btn btn-ghost btn-xs" id="btnResetLogoPos" data-i18n="btnCenterLogo">Centrar</button>
+                </div>
+              </div>
+              <input type="range" id="inputLogoOffsetX" min="-25" max="25" step="1" value="0" />
+            </div>
+
+            <div class="form-group">
+              <div class="range-header">
+                <label for="inputLogoSize" data-i18n="lblLogoSize">Tamaño del logo</label>
+                <span id="logoSizeVal">100%</span>
+              </div>
+              <input type="range" id="inputLogoSize" min="50" max="140" step="5" value="100" />
             </div>
           </div>
 

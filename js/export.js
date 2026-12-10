@@ -300,22 +300,43 @@
     }
 
     const fontFamily = '"Montserrat", "Segoe UI", system-ui, -apple-system, sans-serif';
+    const titleScale = (Number(custom.titleScale) || 100) / 100;
+    const logoSide = custom.logoSide === 'right' ? 'right' : 'left';
+    const logoOffsetPx = (Number(custom.logoOffsetX) || 0) * 0.01 * (BASE_W * SCALE);
+    const logoScale = (Number(custom.logoSize) || 100) / 100;
 
     if (logoImg) {
-      // Logo on left, Title + gradient bar on right
-      const logoPadX = 28 * SCALE;
+      const logoPadX = 26 * SCALE;
       const logoPadY = 20 * SCALE;
-      const logoBoxW = 240 * SCALE;
+      const logoBoxW = 220 * SCALE;
       const logoBoxH = hh - logoPadY * 2;
-      drawImageFitted(ctx, logoImg, hx + logoPadX, hy + logoPadY, logoBoxW, logoBoxH, 'contain');
+      const gap = 24 * SCALE;
 
-      const rightX = hx + logoPadX + logoBoxW + 24 * SCALE;
-      const rightW = hw - (logoPadX + logoBoxW + 24 * SCALE) - 28 * SCALE;
-      drawHeaderTitleAndBar(ctx, title, rightX, hy, rightW, hh, accentStart, accentEnd, fontFamily);
+      const baseLogoX = logoSide === 'right'
+        ? hx + hw - logoPadX - logoBoxW
+        : hx + logoPadX;
+      const logoCenterX = baseLogoX + logoBoxW / 2 + logoOffsetPx;
+      const logoCenterY = hy + hh / 2;
+      const scaledW = logoBoxW * logoScale;
+      const scaledH = logoBoxH * logoScale;
+
+      const titleX = logoSide === 'right'
+        ? hx + logoPadX
+        : hx + logoPadX + logoBoxW + gap;
+      const titleW = hw - logoPadX * 2 - logoBoxW - gap;
+
+      drawHeaderTitleAndBar(ctx, title, titleX, hy, titleW, hh, accentStart, accentEnd, fontFamily, titleScale);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(hx, hy, hw, hh);
+      ctx.clip();
+      drawImageFitted(ctx, logoImg, logoCenterX - scaledW / 2, logoCenterY - scaledH / 2, scaledW, scaledH, 'contain');
+      ctx.restore();
     } else {
       // Centered title + gradient bar
       const innerPad = 40 * SCALE;
-      drawHeaderTitleAndBar(ctx, title, hx + innerPad, hy, hw - innerPad * 2, hh, accentStart, accentEnd, fontFamily);
+      drawHeaderTitleAndBar(ctx, title, hx + innerPad, hy, hw - innerPad * 2, hh, accentStart, accentEnd, fontFamily, titleScale);
     }
 
     // 3. Outer Grid Gradient Border
@@ -358,10 +379,11 @@
     ctx.restore();
   }
 
-  function drawHeaderTitleAndBar(ctx, title, areaX, areaY, areaW, areaH, accentStart, accentEnd, fontFamily) {
+  function drawHeaderTitleAndBar(ctx, title, areaX, areaY, areaW, areaH, accentStart, accentEnd, fontFamily, titleScale) {
     const upperTitle = title.toUpperCase();
-    let fontSize = 74 * SCALE;
-    const minFontSize = 26 * SCALE;
+    const scaleFactor = Math.min(1.5, Math.max(0.4, Number(titleScale) || 1));
+    let fontSize = Math.round(71 * SCALE * scaleFactor);
+    const minFontSize = 20 * SCALE;
 
     while (fontSize > minFontSize) {
       ctx.font = `900 ${fontSize}px ${fontFamily}`;
