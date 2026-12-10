@@ -22,10 +22,17 @@
       imageId: null,
       text: '',
       textPos: 'bottom', // 'bottom' | 'center'
+      textScale: 100,    // 60..180 percentage
       locked: false,
       marked: false,
       fit: 'inherit'
     };
+  }
+
+  function clampTextScale(val) {
+    const num = Number(val);
+    if (!Number.isFinite(num)) return 100;
+    return Math.min(180, Math.max(60, Math.round(num)));
   }
 
   function createDefaultState() {
@@ -56,6 +63,9 @@
   let dragState = null; // { type: 'tray', imageId } | { type: 'cell', cellIndex }
   let editingCellIndex = null;
   let modalTextPos = 'bottom';
+  let modalTextScale = 100;
+  let modalOrigTextScale = 100;
+  let modalOrigTextPos = 'bottom';
   let saveTimer = null;
   let lastBingoCount = 0;
 
@@ -128,6 +138,9 @@
     dom.textModal = document.getElementById('textModal');
     dom.cellTextInput = document.getElementById('cellTextInput');
     dom.modalTextPosControl = document.getElementById('modalTextPosControl');
+    dom.inputCellFontSize = document.getElementById('inputCellFontSize');
+    dom.modalFontSizeVal = document.getElementById('modalFontSizeVal');
+    dom.btnResetFontSize = document.getElementById('btnResetFontSize');
     dom.modalImageThumb = document.getElementById('modalImageThumb');
     dom.modalImageEmptyText = document.getElementById('modalImageEmptyText');
     dom.btnModalUploadImage = document.getElementById('btnModalUploadImage');
@@ -279,7 +292,7 @@
     document.documentElement.style.setProperty('--accent-end', end);
   }
 
-  function computeTextFontSize(text, gridSize) {
+  function computeTextFontSize(text, gridSize, textScale) {
     const trimmed = text.trim();
     const len = trimmed.length;
     const words = trimmed ? trimmed.split(/\s+/) : [''];
@@ -291,7 +304,14 @@
     else if (len <= 28 && maxWordLen <= 11) rem = 0.74;
     else if (len <= 52) rem = 0.66;
     else rem = 0.58;
-    return `${(rem * baseScale).toFixed(2)}rem`;
+    const userScale = clampTextScale(textScale) / 100;
+    return `${(rem * baseScale * userScale).toFixed(2)}rem`;
+  }
+
+  function computeCaptionFontSize(gridSize, textScale) {
+    const baseScale = gridSize === 3 ? 1.3 : gridSize === 4 ? 1.1 : 1;
+    const userScale = clampTextScale(textScale) / 100;
+    return `${(0.68 * baseScale * userScale).toFixed(2)}rem`;
   }
 
   function renderCardChrome() {
@@ -347,11 +367,11 @@
       if (cell.locked) cellEl.classList.add('is-locked');
       if (cell.marked) cellEl.classList.add('is-marked');
       if (winningIndices.has(i)) cellEl.classList.add('is-winning');
-      if (selectedTrayImageId && isEdit) cellEl.classList.add('target-ready');
+      if (selectedTrayImageId && isEdit && !cell.locked) cellEl.classList.add('target-ready');
       if (animatedIndices && animatedIndices.has(i)) cellEl.classList.add('just-placed');
       if (shuffleAnimate && !cell.locked) cellEl.classList.add('shuffling');
 
-      cellEl.draggable = isEdit && hasContent;
+      cellEl.draggable = isEdit && hasContent && !cell.locked;
 
       if (hasImg) {
         const img = document.createElement('img');
@@ -367,16 +387,16 @@
           const cap = document.createElement('div');
           const isCenter = cell.textPos === 'center';
           cap.className = `cell-caption${isCenter ? ' pos-center' : ''}`;
-          if (isCenter) {
-            cap.style.fontSize = computeTextFontSize(text, n);
-          }
+          cap.style.fontSize = isCenter
+            ? computeTextFontSize(text, n, cell.textScale)
+            : computeCaptionFontSize(n, cell.textScale);
           cap.textContent = text;
           cellEl.appendChild(cap);
         }
       } else if (text) {
         const textBox = document.createElement('div');
         textBox.className = 'cell-text-only';
-        textBox.style.fontSize = computeTextFontSize(text, n);
+        textBox.style.fontSize = computeTextFontSize(text, n, cell.textScale);
         textBox.textContent = text;
         cellEl.appendChild(textBox);
       } else {
@@ -390,31 +410,33 @@
         const tools = document.createElement('div');
         tools.className = 'cell-tools';
 
-        const btnEdit = document.createElement('button');
-        btnEdit.type = 'button';
-        btnEdit.className = 'cell-tool-btn';
-        btnEdit.title = t('toolEditText');
-        btnEdit.innerHTML = '&#9998;';
-        btnEdit.addEventListener('click', (e) => {
-          e.stopPropagation();
-          openTextModal(i);
-        });
-        tools.appendChild(btnEdit);
-
-        if (hasImg) {
-          const btnFit = document.createElement('button');
-          btnFit.type = 'button';
-          btnFit.className = 'cell-tool-btn';
-          btnFit.title = t('toolFit');
-          btnFit.textContent = '⊡';
-          btnFit.addEventListener('click', (e) => {
+        if (!cell.locked) {
+          const btnEdit = document.createElement('button');
+          btnEdit.type = 'button';
+          btnEdit.className = 'cell-tool-btn';
+          btnEdit.title = t('toolEditText');
+          btnEdit.innerHTML = '&#9998;';
+          btnEdit.addEventListener('click', (e) => {
             e.stopPropagation();
-            const curr = cell.fit && cell.fit !== 'inherit' ? cell.fit : state.defaultFit;
-            cell.fit = curr === 'cover' ? 'contain' : 'cover';
-            scheduleSave();
-            renderGrid();
+            openTextModal(i);
           });
-          tools.appendChild(btnFit);
+          tools.appendChild(btnEdit);
+
+          if (hasImg) {
+            const btnFit = document.createElement('button');
+            btnFit.type = 'button';
+            btnFit.className = 'cell-tool-btn';
+            btnFit.title = t('toolFit');
+            btnFit.textContent = '⊡';
+            btnFit.addEventListener('click', (e) => {
+              e.stopPropagation();
+              const curr = cell.fit && cell.fit !== 'inherit' ? cell.fit : state.defaultFit;
+              cell.fit = curr === 'cover' ? 'contain' : 'cover';
+              scheduleSave();
+              renderGrid();
+            });
+            tools.appendChild(btnFit);
+          }
         }
 
         const btnLock = document.createElement('button');
@@ -430,7 +452,7 @@
         });
         tools.appendChild(btnLock);
 
-        if (hasContent) {
+        if (hasContent && !cell.locked) {
           const btnRemove = document.createElement('button');
           btnRemove.type = 'button';
           btnRemove.className = 'cell-tool-btn danger';
@@ -473,6 +495,11 @@
         return;
       }
 
+      if (state.cells[index] && state.cells[index].locked) {
+        showToast(t('toastCellLocked'), 'warn');
+        return;
+      }
+
       if (selectedTrayImageId) {
         placeTrayImageOnCell(selectedTrayImageId, index);
         selectedTrayImageId = null;
@@ -492,7 +519,7 @@
       }
       const cell = state.cells[index];
       const hasContent = Boolean((cell && cell.imageId) || (cell && cell.text && cell.text.trim()));
-      if (!hasContent) {
+      if (!hasContent || (cell && cell.locked)) {
         e.preventDefault();
         return;
       }
@@ -512,6 +539,10 @@
 
     cellEl.addEventListener('dragover', (e) => {
       if (state.mode !== 'edit') return;
+      if (state.cells[index] && state.cells[index].locked) {
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'none';
+        return;
+      }
       e.preventDefault();
       if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
       cellEl.classList.add('drag-over');
@@ -526,6 +557,12 @@
       e.preventDefault();
       e.stopPropagation();
       cellEl.classList.remove('drag-over');
+
+      if (state.cells[index] && state.cells[index].locked) {
+        dragState = null;
+        showToast(t('toastCellLocked'), 'warn');
+        return;
+      }
 
       if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
         handleFilesUpload(e.dataTransfer.files, index);
@@ -545,6 +582,10 @@
         const fromIdx = dragState.cellIndex;
         dragState = null;
         if (fromIdx === index) return;
+        if (state.cells[fromIdx] && state.cells[fromIdx].locked) {
+          showToast(t('toastCellLocked'), 'warn');
+          return;
+        }
         swapCells(fromIdx, index);
         renderGrid(new Set([fromIdx, index]));
       }
@@ -556,10 +597,15 @@
   }
 
   function placeTrayImageOnCell(imageId, cellIndex) {
+    const targetCell = state.cells[cellIndex];
+    if (!targetCell || targetCell.locked) {
+      showToast(t('toastCellLocked'), 'warn');
+      return;
+    }
+
     const trayIdx = state.trayOrder.indexOf(imageId);
     if (trayIdx === -1) return;
 
-    const targetCell = state.cells[cellIndex];
     const previousImg = targetCell.imageId;
 
     state.trayOrder.splice(trayIdx, 1);
@@ -576,7 +622,12 @@
   function swapCells(idxA, idxB) {
     const a = state.cells[idxA];
     const b = state.cells[idxB];
-    const fields = ['imageId', 'text', 'textPos', 'fit', 'marked'];
+    if (!a || !b || a.locked || b.locked) {
+      showToast(t('toastCellLocked'), 'warn');
+      return;
+    }
+
+    const fields = ['imageId', 'text', 'textPos', 'textScale', 'fit', 'marked'];
 
     fields.forEach((key) => {
       const tmp = a[key];
@@ -589,7 +640,10 @@
 
   function clearOrReturnCell(index) {
     const cell = state.cells[index];
-    if (!cell) return;
+    if (!cell || cell.locked) {
+      if (cell && cell.locked) showToast(t('toastCellLocked'), 'warn');
+      return;
+    }
 
     if (cell.imageId) {
       if (!state.trayOrder.includes(cell.imageId)) {
@@ -726,6 +780,11 @@
       return false;
     }
 
+    if (targetCellIndex !== null && state.cells[targetCellIndex] && state.cells[targetCellIndex].locked) {
+      showToast(t('toastCellLocked'), 'warn');
+      return false;
+    }
+
     const maxCells = getMaxCells();
     const currentTotal = getTotalImagesCount();
     const remaining = maxCells - currentTotal;
@@ -811,7 +870,7 @@
 
     for (let i = 0; i < total; i += 1) {
       const cell = state.cells[i];
-      if (cell && cell.imageId) {
+      if (cell && cell.imageId && !cell.locked) {
         if (!state.trayOrder.includes(cell.imageId)) {
           state.trayOrder.push(cell.imageId);
         }
@@ -866,6 +925,7 @@
       imageId: state.cells[idx].imageId,
       text: state.cells[idx].text,
       textPos: state.cells[idx].textPos || 'bottom',
+      textScale: clampTextScale(state.cells[idx].textScale),
       fit: state.cells[idx].fit,
       marked: state.cells[idx].marked
     }));
@@ -968,13 +1028,23 @@
     dom.modalTextPosControl.querySelectorAll('.seg-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.pos === modalTextPos);
     });
+
+    dom.inputCellFontSize.value = String(modalTextScale);
+    dom.modalFontSizeVal.textContent = `${modalTextScale}%`;
   }
 
   function openTextModal(cellIndex) {
-    editingCellIndex = cellIndex;
     const cell = state.cells[cellIndex];
+    if (cell && cell.locked) {
+      showToast(t('toastCellLocked'), 'warn');
+      return;
+    }
+    editingCellIndex = cellIndex;
     dom.cellTextInput.value = cell ? cell.text : '';
     modalTextPos = cell && cell.textPos === 'center' ? 'center' : 'bottom';
+    modalTextScale = clampTextScale(cell ? cell.textScale : 100);
+    modalOrigTextPos = modalTextPos;
+    modalOrigTextScale = modalTextScale;
     refreshModalPreview(cellIndex);
     dom.textModal.classList.remove('hidden');
     setTimeout(() => {
@@ -983,21 +1053,28 @@
     }, 20);
   }
 
-  function closeTextModal() {
+  function closeTextModal(discardPreview) {
+    if (discardPreview !== false && editingCellIndex !== null && state.cells[editingCellIndex]) {
+      state.cells[editingCellIndex].textPos = modalOrigTextPos;
+      state.cells[editingCellIndex].textScale = modalOrigTextScale;
+      renderGrid();
+    }
     dom.textModal.classList.add('hidden');
     editingCellIndex = null;
   }
 
   function saveCellText() {
     if (editingCellIndex === null) return;
-    const cell = state.cells[editingCellIndex];
+    const targetIdx = editingCellIndex;
+    const cell = state.cells[targetIdx];
     if (cell) {
       cell.text = dom.cellTextInput.value.trim();
       cell.textPos = modalTextPos;
+      cell.textScale = modalTextScale;
       scheduleSave();
-      renderGrid(new Set([editingCellIndex]));
+      renderGrid(new Set([targetIdx]));
     }
-    closeTextModal();
+    closeTextModal(false);
   }
 
   async function uploadCustomAsset(file, blobId, stateFlagKey) {
@@ -1398,7 +1475,7 @@
 
     dom.btnClearTexts.addEventListener('click', () => {
       state.cells.forEach((c) => {
-        c.text = '';
+        if (!c.locked) c.text = '';
       });
       scheduleSave();
       renderGrid();
@@ -1423,10 +1500,28 @@
       modalTextPos = btn.dataset.pos === 'center' ? 'center' : 'bottom';
       if (editingCellIndex !== null && state.cells[editingCellIndex]) {
         state.cells[editingCellIndex].textPos = modalTextPos;
-        scheduleSave();
         renderGrid();
       }
       refreshModalPreview(editingCellIndex);
+    });
+
+    dom.inputCellFontSize.addEventListener('input', (e) => {
+      modalTextScale = clampTextScale(e.target.value);
+      dom.modalFontSizeVal.textContent = `${modalTextScale}%`;
+      if (editingCellIndex !== null && state.cells[editingCellIndex]) {
+        state.cells[editingCellIndex].textScale = modalTextScale;
+        renderGrid();
+      }
+    });
+
+    dom.btnResetFontSize.addEventListener('click', () => {
+      modalTextScale = 100;
+      dom.inputCellFontSize.value = '100';
+      dom.modalFontSizeVal.textContent = '100%';
+      if (editingCellIndex !== null && state.cells[editingCellIndex]) {
+        state.cells[editingCellIndex].textScale = 100;
+        renderGrid();
+      }
     });
 
     dom.btnModalUploadImage.addEventListener('click', () => {
@@ -1520,6 +1615,7 @@
       ...createEmptyCell(),
       ...cell,
       textPos: cell && cell.textPos === 'center' ? 'center' : 'bottom',
+      textScale: clampTextScale(cell ? cell.textScale : 100),
       imageId: cell && cell.imageId && imageUrls[cell.imageId] ? cell.imageId : null
     }));
 

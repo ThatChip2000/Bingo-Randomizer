@@ -106,14 +106,17 @@
     return lines;
   }
 
-  function drawCellTextOnly(ctx, text, x, y, size) {
+  function drawCellTextOnly(ctx, text, x, y, size, textScale) {
     const pad = size * 0.1;
     const maxW = size - pad * 2;
     const maxH = size - pad * 2;
     const fontFamily = '"Montserrat", "Segoe UI", system-ui, -apple-system, sans-serif';
+    const scaleFactor = Math.min(1.8, Math.max(0.6, (Number(textScale) || 100) / 100));
 
-    let fontSize = Math.round(size * 0.165);
-    const minFontSize = Math.round(size * 0.085);
+    let fontSize = Math.round(
+      Math.min(size * 0.34, Math.max(size * 0.06, size * 0.165 * scaleFactor))
+    );
+    const minFontSize = Math.round(size * 0.06);
     let lines = [];
 
     while (fontSize >= minFontSize) {
@@ -152,9 +155,13 @@
     ctx.restore();
   }
 
-  function drawCellCaption(ctx, text, x, y, size) {
+  function drawCellCaption(ctx, text, x, y, size, textScale) {
     const fontFamily = '"Montserrat", "Segoe UI", system-ui, -apple-system, sans-serif';
-    const fontSize = Math.max(18, Math.round(size * 0.095));
+    const scaleFactor = Math.min(1.8, Math.max(0.6, (Number(textScale) || 100) / 100));
+    const fontSize = Math.min(
+      Math.round(size * 0.2),
+      Math.max(14, Math.round(size * 0.095 * scaleFactor))
+    );
     ctx.font = `700 ${fontSize}px ${fontFamily}`;
 
     const padX = size * 0.07;
@@ -467,15 +474,15 @@
               ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
               ctx.fillRect(x, y, cellSize, cellSize);
               ctx.restore();
-              drawCellTextOnly(ctx, text, x, y, cellSize);
+              drawCellTextOnly(ctx, text, x, y, cellSize, cell.textScale);
             } else {
-              drawCellCaption(ctx, text, x, y, cellSize);
+              drawCellCaption(ctx, text, x, y, cellSize, cell.textScale);
             }
           }
         } else if (text) {
           ctx.fillStyle = '#030508';
           ctx.fillRect(x, y, cellSize, cellSize);
-          drawCellTextOnly(ctx, text, x, y, cellSize);
+          drawCellTextOnly(ctx, text, x, y, cellSize, cell.textScale);
         }
 
         if (options.includeMarks && cell.marked) {
