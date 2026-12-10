@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bingo Randomizer — Editor y Creador de Cartones</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Control Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Bingo Randomizer</h1>
+          <span class="brand-sub" data-i18n="brandSub">Puzzle, Texto &amp; Plantillas</span>
+        </div>
+      </div>
+
+      <div class="topbar-switches">
+        <div class="segmented-control" role="group" aria-label="Modo de uso" data-i18n-aria="ariaMode">
+          <button type="button" class="seg-btn active" data-mode="edit" id="btnModeEdit">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" />
+            </svg>
+            <span data-i18n="modeEdit">Editar</span>
+          </button>
+          <button type="button" class="seg-btn" data-mode="play" id="btnModePlay">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="6 3 20 12 6 21 6 3" />
+            </svg>
+            <span data-i18n="modePlay">Jugar</span>
+          </button>
+        </div>
+
+        <div class="segmented-control" role="group" aria-label="Tipo de plantilla" data-i18n-aria="ariaTemplate">
+          <button type="button" class="seg-btn active" data-template="tga" id="btnTplTga" data-i18n="tplTga">
+            Plantilla TGA
+          </button>
+          <button type="button" class="seg-btn" data-template="custom" id="btnTplCustom" data-i18n="tplCustom">
+            Crear Plantilla
+          </button>
+        </div>
+
+        <div class="segmented-control segmented-sm" id="langControl" role="group" aria-label="Idioma" data-i18n-aria="ariaLang">
+          <button type="button" class="seg-btn active" data-lang="es" id="btnLangEs">ES</button>
+          <button type="button" class="seg-btn" data-lang="en" id="btnLangEn">EN</button>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-primary" id="btnRandomize" title="Mezclar aleatoriamente imágenes, textos y casillas vacías" data-i18n-title="btnRandomizeTitle">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polyline points="16 3 21 3 21 8" />
+            <line x1="4" y1="20" x2="21" y2="3" />
+            <polyline points="21 16 21 21 16 21" />
+            <line x1="15" y1="15" x2="21" y2="21" />
+            <line x1="4" y1="4" x2="9" y2="9" />
+          </svg>
+          <span data-i18n="btnRandomize">Randomizar</span>
+        </button>
+        <button type="button" class="btn btn-secondary" id="btnExportPng">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span data-i18n="btnExportPng">Descargar PNG</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content Workspace -->
+    <main class="workspace">
+      <!-- Left/Center: Bingo Card Stage -->
+      <section class="stage-column" aria-label="Tablero de Bingo" data-i18n-aria="ariaBoard">
+        <div class="stage-status-bar">
+          <span class="status-pill" id="stageHint">
+            Arrastra piezas como puzzle o haz clic en un cuadro para editar
+          </span>
+          <div class="play-badge hidden" id="playBingoBadge">
+            <span id="playStatsText">0 / 25 marcadas</span>
+            <span class="bingo-lines-pill hidden" id="bingoLinesPill">¡0 BINGO!</span>
+          </div>
+        </div>
+
+        <div class="bingo-card-wrapper">
+          <div class="bingo-card" id="bingoCard" data-template="tga" data-mode="edit">
+            <!-- TGA Official Template Image -->
+            <img id="tgaTemplateImg" class="tga-template-img" alt="Plantilla The Game Awards Bingo" draggable="false" />
+
+            <!-- Custom Template Chrome -->
+            <div class="custom-template-chrome hidden" id="customChrome">
+              <div class="custom-bg-layer" id="customBgLayer"></div>
+              <div class="custom-bg-dim" id="customBgDim"></div>
+
+              <div class="custom-header-box" id="customHeaderBox">
+                <div class="custom-logo-wrap hidden" id="customLogoWrap">
+                  <img id="customLogoImg" alt="Logo personalizado" draggable="false" />
+                </div>
+                <div class="custom-title-wrap">
+                  <div class="custom-title-text" id="customTitlePreview">BINGO</div>
+                  <div class="custom-title-bar" id="customTitleBar"></div>
+                </div>
+              </div>
+
+              <div class="custom-grid-frame" id="customGridFrame"></div>
+            </div>
+
+            <!-- Interactive Grid Overlay -->
+            <div class="bingo-grid-overlay" id="bingoGrid" role="grid" aria-label="Cuadrícula de Bingo" data-i18n-aria="ariaGrid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Sidebar Controls -->
+      <aside class="sidebar">
+        <!-- Play Mode Card (visible only in Play mode) -->
+        <section class="panel hidden" id="panelPlayMode">
+          <div class="panel-header">
+            <h2 data-i18n="playPanelTitle">Modo Jugar</h2>
+            <span class="panel-tag" data-i18n="playPanelTag">En vivo</span>
+          </div>
+          <p class="panel-desc" data-i18n="playPanelDesc">
+            Haz clic en cada casilla del tablero para marcarla o desmarcarla. El tablero está bloqueado para evitar movimientos accidentales.
+          </p>
+          <div class="play-metrics">
+            <div class="metric-box">
+              <span class="metric-val" id="metricMarked">0</span>
+              <span class="metric-lbl" data-i18n="metricMarked">Marcadas</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-val" id="metricLines">0</span>
+              <span class="metric-lbl" data-i18n="metricLines">Líneas Bingo</span>
+            </div>
+          </div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="chkIncludeMarksExport" checked />
+            <span data-i18n="chkIncludeMarksExport">Incluir marcas al descargar PNG</span>
+          </label>
+          <button type="button" class="btn btn-outline btn-full" id="btnClearMarks" data-i18n="btnClearMarks">
+            Limpiar todas las marcas
+          </button>
+        </section>
+
+        <!-- Custom Template Editor Card (visible when Crear Plantilla is active) -->
+        <section class="panel hidden" id="panelCustomTemplate">
+          <div class="panel-header">
+            <h2 data-i18n="customPanelTitle">Crear tu Plantilla</h2>
+            <span class="panel-tag" data-i18n="customPanelTag">Personalizada</span>
+          </div>
+
+          <div class="form-group">
+            <label for="inputCustomTitle" data-i18n="lblCustomTitle">Texto principal (junto al logo)</label>
+            <input type="text" id="inputCustomTitle" class="text-input" maxlength="24" value="BINGO" placeholder="BINGO" />
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label data-i18n="lblLogo">Logo (junto a BINGO)</label>
+              <div class="upload-mini-actions">
+                <button type="button" class="btn btn-outline btn-sm" id="btnUploadLogo" data-i18n="btnUploadLogo">Subir logo</button>
+                <button type="button" class="btn btn-ghost btn-sm hidden" id="btnRemoveLogo" title="Quitar logo" data-i18n="btnRemove" data-i18n-title="btnRemoveLogoTitle">Quitar</button>
+              </div>
+              <input type="file" id="inputLogoFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+            </div>
+
+            <div class="form-group">
+              <label data-i18n="lblBgImage">Imagen de fondo</label>
+              <div class="upload-mini-actions">
+                <button type="button" class="btn btn-outline btn-sm" id="btnUploadBg" data-i18n="btnUploadBg">Subir fondo</button>
+                <button type="button" class="btn btn-ghost btn-sm hidden" id="btnRemoveBg" title="Quitar fondo" data-i18n="btnRemove" data-i18n-title="btnRemoveBgTitle">Quitar</button>
+              </div>
+              <input type="file" id="inputBgFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <div class="range-header">
+              <label for="inputBgDim" data-i18n="lblBgDim">Oscurecimiento del fondo</label>
+              <span id="bgDimValue">45%</span>
+            </div>
+            <input type="range" id="inputBgDim" min="0" max="85" step="5" value="45" />
+          </div>
+
+          <div class="form-group">
+            <label data-i18n="lblGridSize">Tamaño de la cuadrícula</label>
+            <div class="segmented-control segmented-full" id="gridSizeControl">
+              <button type="button" class="seg-btn" data-size="3">3×3 (9)</button>
+              <button type="button" class="seg-btn" data-size="4">4×4 (16)</button>
+              <button type="button" class="seg-btn active" data-size="5">5×5 (25)</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label data-i18n="lblColors">Colores del borde y barra</label>
+            <div class="color-row">
+              <label class="color-picker-chip">
+                <input type="color" id="inputAccentStart" value="#24a8b0" />
+                <span data-i18n="colorStart">Inicio</span>
+              </label>
+              <label class="color-picker-chip">
+                <input type="color" id="inputAccentEnd" value="#f2934b" />
+                <span data-i18n="colorEnd">Fin</span>
+              </label>
+              <div class="preset-dots" aria-label="Temas rápidos" data-i18n-aria="ariaPresets">
+                <button type="button" class="preset-dot" data-start="#24a8b0" data-end="#f2934b" title="TGA Teal & Naranja" data-i18n-title="presetTga" style="background: linear-gradient(135deg, #24a8b0, #f2934b)"></button>
+                <button type="button" class="preset-dot" data-start="#ec4899" data-end="#06b6d4" title="Neón Rosa & Cian" data-i18n-title="presetNeon" style="background: linear-gradient(135deg, #ec4899, #06b6d4)"></button>
+                <button type="button" class="preset-dot" data-start="#f59e0b" data-end="#8b5cf6" title="Dorado & Púrpura" data-i18n-title="presetGold" style="background: linear-gradient(135deg, #f59e0b, #8b5cf6)"></button>
+                <button type="button" class="preset-dot" data-start="#10b981" data-end="#84cc16" title="Esmeralda & Lima" data-i18n-title="presetEmerald" style="background: linear-gradient(135deg, #10b981, #84cc16)"></button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Image Tray Card (visible in Edit mode) -->
+        <section class="panel" id="panelTray">
+          <div class="panel-header">
+            <h2 data-i18n="trayPanelTitle">Piezas de Imagen</h2>
+            <span class="counter-badge" id="imageCounter">0 / 25</span>
+          </div>
+
+          <div class="capacity-bar" aria-hidden="true">
+            <div class="capacity-fill" id="capacityFill" style="width: 0%"></div>
+          </div>
+
+          <div class="upload-dropzone" id="trayDropzone" tabindex="0" role="button" aria-label="Subir imágenes" data-i18n-aria="ariaTrayUpload">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <div class="dropzone-text">
+              <strong data-i18n="dropzoneStrong">Sube o arrastra imágenes aquí</strong>
+              <span><span data-i18n="dropzoneSubPrefix">También puedes pegar con</span> <kbd>Ctrl+V</kbd> • <span data-i18n="dropzoneMax">Máx.</span> <span id="maxImagesHint">25</span></span>
+            </div>
+            <input type="file" id="inputTrayImages" accept="image/*" multiple hidden />
+          </div>
+
+          <div class="tray-toolbar">
+            <button type="button" class="btn btn-outline btn-sm" id="btnAutoFill" title="Colocar piezas de la bandeja en casillas vacías" data-i18n="btnAutoFill" data-i18n-title="btnAutoFillTitle">
+              Auto-llenar vacíos
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnReturnAllTray" title="Devolver todas las imágenes del tablero a la bandeja" data-i18n="btnReturnAllTray" data-i18n-title="btnReturnAllTrayTitle">
+              Sacar del tablero
+            </button>
+          </div>
+
+          <div class="tray-settings">
+            <label class="checkbox-row">
+              <input type="checkbox" id="chkIncludeTrayRandomize" checked />
+              <span data-i18n="chkIncludeTrayRandomize">Incluir bandeja al randomizar</span>
+            </label>
+            <div class="fit-row">
+              <span data-i18n="lblImageFit">Ajuste de imagen:</span>
+              <div class="segmented-control segmented-sm" id="defaultFitControl">
+                <button type="button" class="seg-btn active" data-fit="cover" data-i18n="fitCover">Recortar</button>
+                <button type="button" class="seg-btn" data-fit="contain" data-i18n="fitContain">Completa</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="tray-grid-wrap" id="trayGridWrap">
+            <div class="tray-empty-msg" id="trayEmptyMsg" data-i18n="trayEmptyMsg">
+              Las imágenes subidas aparecerán aquí. Arrástralas como piezas de puzzle a cualquier cuadro del bingo (o haz clic para seleccionar y luego clic en un cuadro).
+            </div>
+            <div class="tray-grid" id="trayGrid"></div>
+          </div>
+        </section>
+
+        <!-- Utilities Card -->
+        <section class="panel panel-compact">
+          <div class="utility-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="btnClearTexts" data-i18n="btnClearTexts">Limpiar textos</button>
+            <button type="button" class="btn btn-danger-ghost btn-sm" id="btnResetAll" data-i18n="btnResetAll">Reiniciar todo</button>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Cell Editor Modal (Text + Image + Text Position) -->
+  <div class="modal-backdrop hidden" id="textModal" role="dialog" aria-modal="true" aria-labelledby="textModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="textModalTitle" data-i18n="modalEditTitle">Editar cuadro de bingo</h3>
+        <button type="button" class="icon-btn" id="btnCloseTextModal" aria-label="Cerrar" data-i18n-aria="ariaClose">&times;</button>
+      </div>
+      <div class="modal-body">
+        <label for="cellTextInput" class="modal-label" data-i18n="modalCellTextLabel">Texto del cuadro (puede ir solo o encima de la imagen):</label>
+        <textarea id="cellTextInput" class="modal-textarea" rows="3" maxlength="120" placeholder="Ej: Silksong aparece, Half-Life 3, Anuncio sorpresa..." data-i18n-placeholder="modalCellTextPlaceholder"></textarea>
+        <p class="modal-hint" data-i18n="modalTextHint">Pulsa Enter para guardar o Shift+Enter para salto de línea.</p>
+
+        <div class="modal-row" id="modalTextPosRow">
+          <span class="modal-label" data-i18n="modalTextPosLabel">Posición del texto sobre la imagen:</span>
+          <div class="segmented-control segmented-sm" id="modalTextPosControl">
+            <button type="button" class="seg-btn active" data-pos="bottom" data-i18n="posBottom">Abajo</button>
+            <button type="button" class="seg-btn" data-pos="center" data-i18n="posCenter">Centro</button>
+          </div>
+        </div>
+
+        <div class="modal-image-box">
+          <span class="modal-label" data-i18n="modalCellImageLabel">Imagen del cuadro:</span>
+          <div class="modal-image-row">
+            <div class="modal-image-preview" id="modalImagePreview">
+              <img id="modalImageThumb" class="hidden" alt="Preview" />
+              <span id="modalImageEmptyText" data-i18n="modalNoImage">Sin imagen asignada</span>
+            </div>
+            <div class="modal-image-actions">
+              <button type="button" class="btn btn-outline btn-sm" id="btnModalUploadImage" data-i18n="modalBtnUploadImage">Subir imagen</button>
+              <button type="button" class="btn btn-ghost btn-sm hidden" id="btnModalRemoveImage" data-i18n="modalBtnRemoveImage">Devolver a bandeja</button>
+              <input type="file" id="inputModalCellImage" accept="image/*" hidden />
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" id="btnClearCellText" data-i18n="modalBtnClearText">Borrar texto</button>
+        <div class="modal-footer-right">
+          <button type="button" class="btn btn-outline" id="btnCancelTextModal" data-i18n="modalBtnCancel">Cancelar</button>
+          <button type="button" class="btn btn-primary" id="btnSaveCellText" data-i18n="modalBtnSave">Guardar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reset Confirmation Modal -->
+  <div class="modal-backdrop hidden" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h3 id="confirmModalTitle" data-i18n="confirmTitle">¿Reiniciar todo el proyecto?</h3>
+        <button type="button" class="icon-btn" id="btnCloseConfirmModal" aria-label="Cerrar" data-i18n-aria="ariaClose">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="panel-desc" data-i18n="confirmDesc">Se eliminarán todas las imágenes subidas, los textos del tablero y las marcas guardadas localmente.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="btnCancelReset" data-i18n="modalBtnCancel">Cancelar</button>
+        <button type="button" class="btn btn-danger" id="btnConfirmReset" data-i18n="confirmBtn">Sí, reiniciar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confetti Canvas & Toast Container -->
+  <canvas id="confettiCanvas" class="confetti-canvas hidden" aria-hidden="true"></canvas>
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script defer src="js/default-template-data.js"></script>
+  <script defer src="js/i18n.js"></script>
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/export.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>
